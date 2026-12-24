@@ -1,0 +1,47 @@
+word,type,difficulty,tests,deck
+altimeter,target,hard,"pre-test, receptive, productive",tool
+escarpment,target,hard,"pre-test, receptive, productive",place
+funnel,target,hard,"pre-test, receptive, productive",tool
+fuselage,target,hard,"pre-test, receptive, productive",place
+hummock,target,hard,"pre-test, receptive, productive",place
+mallet,target,hard,"pre-test, receptive, productive",tool
+meteorologist,target,hard,"pre-test, receptive, productive",occupation
+spokesperson,target,hard,"pre-test, receptive, productive",occupation
+welder,target,hard,"pre-test, receptive, productive",occupation
+compass,target,easy,"pre-test, receptive, productive",tool
+engineer,target,easy,"pre-test, receptive, productive",occupation
+forest,target,easy,"pre-test, receptive, productive",place
+knife,target,easy,"pre-test, receptive, productive",tool
+teacher,target,easy,"pre-test, receptive, productive",occupation
+tent,target,easy,"pre-test, receptive, productive",place
+awl,distractor,hard,pre-test,tool
+clergyman,distractor,hard,receptive,occupation
+copse,distractor,hard,pre-test,place
+cottage,distractor,hard,receptive,place
+crevice,distractor,hard,receptive,place
+debris,distractor,hard,"pre-test, receptive, productive",place
+fletcher,distractor,hard,pre-test,occupation
+hailstorm,distractor,hard,productive,
+hatch,distractor,hard,pre-test,place
+hatchet,distractor,hard,"pre-test, receptive",tool
+kindling,distractor,hard,"pre-test, productive",tool
+maul,distractor,hard,receptive,tool
+meadow,distractor,hard,"receptive, productive",place
+midwife,distractor,hard,pre-test,occupation
+sieve,distractor,hard,pre-test,tool
+soothsayer,distractor,hard,receptive,occupation
+backpack,distractor,easy,productive,tool
+cave,distractor,easy,pre-test,place
+clouds,distractor,easy,productive,
+desert,distractor,easy,pre-test,place
+doctor,distractor,easy,pre-test,occupation
+fortune teller,distractor,easy,receptive,occupation
+handle,distractor,easy,receptive,tool
+hanger,distractor,easy,receptive,tool
+helicopter,distractor,easy,receptive,place
+pilot,distractor,easy,"pre-test, productive",occupation
+preist,distractor,easy,receptive,occupation
+promises,distractor,easy,productive,
+radio,distractor,easy,pre-test,tool
+rope,distractor,easy,"pre-test, receptive, productive",tool
+street,distractor,easy,productive,place

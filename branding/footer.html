@@ -1,0 +1,20 @@
+<footer class="brand-footer"><div class="brand-in">
+<a class="brand" href="https://ali.mk/research/"><svg viewBox="70 75 260 260" width="30" height="30" fill="none" stroke-width="24" stroke-linecap="round" aria-hidden="true"><path stroke="#2447c5" d="M85,320 L85,205 A115,115 0 0 1 315,205 L315,320"/><path stroke="#166e5a" d="M128,320 L128,205 A72,72 0 0 1 272,205 L272,320"/><path stroke="#d14e24" d="M171,320 L171,205 A29,29 0 0 1 229,205 L229,320"/></svg><span>ali.mk</span></a>
+<div>
+<p>By <a href="https://ali.mk">Alireza M. Kamelabad</a> and Gabriel Skantze, Division of Speech, Music and Hearing, KTH Royal Institute of Technology.</p>
+<p>This project received funding from the European Union's Horizon 2020 research and innovation programme under the Marie Skłodowska-Curie grant agreement <a href="https://doi.org/10.3030/857897">No. 857897</a>.</p>
+</div>
+</div></footer>
+<script>document.body.append(document.querySelector(".brand-footer"));</script>
+<script>
+// a link to a figure opens the tab that the figure is in
+function openTabOf(hash) {
+  const target = hash.length > 1 && document.getElementById(hash.slice(1));
+  const pane = target && target.closest(".tab-pane");
+  if (!pane) return;
+  document.querySelector(`[role="tab"][aria-controls="${pane.id}"]`).click();
+  setTimeout(() => target.scrollIntoView({ block: "center" }), 250);
+}
+document.addEventListener("click", (e) => { const a = e.target.closest('a[href^="#fig-"]'); if (a) openTabOf(a.getAttribute("href")); });
+window.addEventListener("load", () => openTabOf(location.hash));
+</script>

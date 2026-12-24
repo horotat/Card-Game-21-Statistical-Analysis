@@ -1,0 +1,8 @@
+.quarto/
+*_files/
+.Rproj.user/
+.Rhistory
+.RData
+.DS_Store
+# the finished page is online: https://ali.mk/research/publications/kamelabad2023-learn-better-alone/statistical-analysis/
+statistical-analysis.html

@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: "If you use this data or code, please cite the paper below."
+type: dataset
+title: "Card-Game-21: statistical analysis and data"
+authors:
+  - family-names: Kamelabad
+    given-names: "Alireza M."
+    orcid: "https://orcid.org/0000-0001-7890-936X"
+repository-code: "https://github.com/horotat/Card-Game-21-Statistical-Analysis"
+url: "https://ali.mk/research/publications/kamelabad2023-learn-better-alone/statistical-analysis/"
+license: CC-BY-4.0
+preferred-citation:
+  type: conference-paper
+  title: "I Learn Better Alone! Collaborative and Individual Word Learning With a Child and Adult Robot"
+  authors:
+    - family-names: Kamelabad
+      given-names: "Alireza M."
+      orcid: "https://orcid.org/0000-0001-7890-936X"
+    - family-names: Skantze
+      given-names: Gabriel
+      orcid: "https://orcid.org/0000-0002-8579-1790"
+  collection-title: "Proceedings of the 2023 ACM/IEEE International Conference on Human-Robot Interaction"
+  conference:
+    name: "HRI '23: ACM/IEEE International Conference on Human-Robot Interaction"
+    city: Stockholm
+    country: SE
+    date-start: 2023-03-13
+    date-end: 2023-03-16
+  publisher:
+    name: ACM
+  year: 2023
+  month: 3
+  start: 368
+  end: 377
+  doi: 10.1145/3568162.3577004
+  url: "https://doi.org/10.1145/3568162.3577004"

@@ -1,0 +1,845 @@
+---
+title: "I Learn Better Alone! Collaborative and Individual Word Learning With a Child and Adult Robot"
+subtitle: "Statistical analysis of the HRI 2023 paper"
+author:
+  - name:
+      given: Alireza M.
+      family: Kamelabad
+    orcid: 0000-0001-7890-936X
+    url: https://ali.mk
+    affiliations: KTH Royal Institute of Technology, Stockholm, Sweden
+description: "The data, models and figures behind the paper on learning English words with a social robot, alone or in pairs."
+keywords: [word learning, second language, social robots, Furhat, child-robot interaction]
+date: last-modified
+doi: 10.1145/3568162.3577004
+citation:
+  type: paper-conference
+  citation-key: kamelabad2023
+  title: "I Learn Better Alone! Collaborative and Individual Word Learning With a Child and Adult Robot"
+  author:
+    - name:
+        given: Alireza M.
+        family: Kamelabad
+    - name: Gabriel Skantze
+  container-title: "Proceedings of the 2023 ACM/IEEE International Conference on Human-Robot Interaction"
+  issued: 2023-03-13
+  page: 368-377
+  publisher: ACM
+  doi: 10.1145/3568162.3577004
+  url: https://doi.org/10.1145/3568162.3577004
+license:
+  type: creative commons
+  text: >
+    This page and the data in the folder "public data" are shared under the
+    Creative Commons Attribution 4.0 licence (CC BY 4.0).
+    You may use, share and change them if you cite the paper. The paper has its own licence.
+  url: https://creativecommons.org/licenses/by/4.0/
+lang: en-GB
+format:
+  html:
+    theme: [cosmo, statistics-style.scss]
+    title-block-banner: true
+    include-in-header: branding/head.html
+    include-before-body: branding/top.html
+    include-after-body: branding/footer.html
+    toc: true
+    toc-location: left
+    toc-title: "On this page"
+    toc-depth: 3
+    toc-expand: 1
+    code-fold: true
+    code-summary: "Show the code"
+    code-copy: hover
+    code-tools:
+      source: true
+      toggle: true
+      caption: "Code"
+    link-external-newwindow: true
+    anchor-sections: true
+    embed-resources: true
+    grid:
+      body-width: 900px
+      sidebar-width: 240px
+      margin-width: 60px
+---
+
+::: {.paper-links}
+[[]{.bi .bi-file-earmark-text aria-hidden=true} Paper](https://doi.org/10.1145/3568162.3577004){title="doi.org/10.1145/3568162.3577004"}
+[[]{.bi .bi-archive aria-hidden=true} OSF repository](https://doi.org/10.17605/OSF.IO/QUSD9){title="doi.org/10.17605/OSF.IO/QUSD9"}
+[[]{.bi .bi-github aria-hidden=true} Methodology & Code](https://dev.ali.mk/Card-Game-21/){title="dev.ali.mk/Card-Game-21"}
+[[]{.bi .bi-bar-chart-line aria-hidden=true} Analysis code & data](https://github.com/horotat/Card-Game-21-Statistical-Analysis){title="github.com/horotat/Card-Game-21-Statistical-Analysis"}
+[[]{.bi .bi-file-earmark-pdf aria-hidden=true} This page as PDF](statistical-analysis.pdf){.no-print}
+:::
+
+## About this file
+
+This file has the statistical analysis of the word learning data from the card game experiment, published at HRI 2023. It is written in R and uses only the tables in the folder `public data`, which have new random codes and no names, birthdays or school classes.
+
+The three word learning models are carried over from `Paper_Analysis.Rmd`, the version of 27 December 2022, which has the models that the paper describes. The speech tests are written again from the text of the paper, because their code was not found.
+
+::: {.callout-important title="Some numbers here differ from the published paper"}
+In the paper, a delayed productive test that a participant did not take was counted as 0 words learned. This was a mistake in the data preparation. It affected 24 of the 69 participants, 20 of them in pairs. Here, these tests are missing values (NA).
+
+- **Delayed productive test:** the averages are 4.14 words (alone) and 3.75 (in pairs). The paper has 3.48 and 2.05.
+- **Number of learners, productive test:** the effect is still significant, but weaker: χ² = 4.38, p = .036. The paper has χ² = 7.51, p = .006.
+
+The tables show the published values next to the new ones, under "In the paper".
+:::
+
+The look of the plots and tables comes from `statistics-style.R` and `statistics-style.scss`. In the plots, move the mouse over a point to see its values.
+
+```{r}
+#| code-summary: "Set-up 1: packages"
+#| message: false
+library(lme4)   # mixed models (glmer)
+library(car)    # tests for each effect in a model (Anova)
+library(dplyr)  # working with tables
+library(tidyr)  # changing the shape of tables
+library(ggeffects)  # what a model predicts, for the plots
+
+source("statistics-style.R")  # colours, plots and tables
+```
+
+```{r}
+#| code-summary: "Set-up 2: read and check the data"
+data_path <- "public data"
+
+# an empty cell means NA
+read_table <- function(name) read.csv(file.path(data_path, name), na.strings = c("", "NA"))
+
+# participants: one row per participant, with the condition, the speech and the questionnaire
+participants <- read_table("participants.csv") |>
+  mutate(
+    NL = factor(NL, levels = c("single", "pair")),
+    RA = factor(RA, levels = c("adult", "child")),
+    speech_seconds = speech_rounds / 1000
+  )
+
+# words: one row per word
+words <- read_table("word_list.csv")
+
+# improvement: one row per participant, test, phase and word; the condition and the kind of word are added
+improvement <- read_table("improvement.csv") |>
+  left_join(select(participants, ID, NL, RA), by = "ID", relationship = "many-to-one") |>
+  left_join(select(words, word, type, difficulty), by = "word", relationship = "many-to-one") |>
+  mutate(
+    test = factor(test, levels = c("receptive", "productive")),
+    phase = factor(phase, levels = c("immediate", "delayed")),
+    type = factor(type, levels = c("target", "distractor"))
+  )
+
+# speech_per_pair: the speech of both participants in a pair, added together
+speech_per_pair <- participants |>
+  filter(NL == "pair", !is.na(speech_seconds)) |>
+  summarise(speech_seconds = sum(speech_seconds), .by = c(group, RA))
+
+# 69 participants x 108 words in the later tests
+stopifnot(nrow(participants) == 69, nrow(improvement) == 69 * 108, n_distinct(improvement$ID) == 69)
+
+# every value was recognised
+stopifnot(!anyNA(improvement[c("NL", "RA", "test", "phase", "type", "difficulty")]))
+
+# a test that was not taken has no improvement score
+stopifnot(all(is.na(improvement$improvement[is.na(improvement$answer)])))
+```
+
+```{r}
+#| code-summary: "Set-up 3: functions for the tables and plots"
+# anova_table: the test of each effect in a model, next to the values in the paper (NA if the paper does not give them)
+anova_table <- function(model, paper_chisq = c(), paper_p = c()) {
+  a <- Anova(model)  # type II Wald chi-square tests, as in the paper
+  effects <- rownames(a)
+  data.frame(
+    effect = effects,
+    chisq = a$Chisq,
+    df = a$Df,
+    p = a$`Pr(>Chisq)`,
+    paper_chisq = unname(paper_chisq[effects]),
+    paper_p = unname(paper_p[effects])
+  ) |>
+    mutate(
+      effect = effect_names[effect],
+      p = p_text(p)
+    ) |>
+    gt() |>
+    fmt_number(c(chisq, paper_chisq), decimals = 2) |>
+    sub_missing(c(paper_chisq, paper_p), missing_text = "not given") |>
+    tab_spanner("This analysis", c(chisq, df, p)) |>
+    tab_spanner("In the paper", c(paper_chisq, paper_p)) |>
+    cols_label(effect = "Effect", chisq = "χ²", df = "df", p = "p", paper_chisq = "χ²", paper_p = "p") |>
+    cols_align("right", c(chisq, df, p, paper_chisq, paper_p)) |>
+    text_transform(p_mark, cells_body(p)) |>
+    tab_style(cell_text(color = quiet), cells_body(c(paper_chisq, paper_p))) |>
+    tab_header("Test of each effect", "Highlighted effects are significant (p < .05)") |>
+    card()
+}
+
+# effect_names: the effects in words
+effect_names <- c(
+  type = "Word type", test = "Test", `type:test` = "Word type × test",
+  NL = "Number of learners", RA = "Robot's age", phase = "Phase",
+  `NL:RA` = "Learners × robot's age", `NL:phase` = "Learners × phase", `RA:phase` = "Robot's age × phase",
+  `NL:RA:phase` = "Learners × robot's age × phase"
+)
+
+# learned: how many of the 9 hard target words each participant learned in each test
+# a test that was not taken is left out, so it does not count as 0
+learned <- improvement |>
+  filter(difficulty == "hard", type == "target") |>
+  group_by(ID, NL, RA, test, phase) |>
+  summarise(taken = any(!is.na(answer)), learned = sum(improvement), .groups = "drop") |>
+  filter(taken) |>
+  select(-taken)
+stopifnot(!anyNA(learned$learned))
+
+# mean_table: average number of words learned
+mean_table <- function(data, ...) {
+  data |>
+    group_by(...) |>
+    summarise(tests = n(), mean = mean(learned), sd = sd(learned), .groups = "drop")
+}
+
+# mean_card: the same averages as a table on the page
+mean_card <- function(data, title, subtitle = NULL) {
+  data |>
+    mutate(across(any_of("NL"), \(x) dot_label(x, NL_colours))) |>
+    gt() |>
+    fmt_markdown(any_of("NL")) |>
+    fmt_number(any_of(c("mean", "sd", "paper_mean", "paper_sd")), decimals = 2) |>
+    cols_label(any_of("test") ~ "Test", any_of("phase") ~ "Phase", any_of("NL") ~ "Number of learners",
+               tests ~ "Tests taken", mean ~ "Mean", sd ~ "SD", any_of("paper_mean") ~ "Mean", any_of("paper_sd") ~ "SD") |>
+    tab_style(cell_text(weight = "bold"), cells_body(mean)) |>
+    text_transform(\(x) bar_mark(x, most = 9), cells_body(mean)) |>
+    tab_header(title, subtitle)
+}
+
+# model_plot: the chance of learning a word in each condition, according to the model
+# the axis is zoomed in on the values, and the difference between single and pair is written above them
+model_plot <- function(model) {
+  dodge <- position_dodge(width = 0.35)
+  data <- as.data.frame(predict_response(model, terms = c("phase", "NL", "RA"))) |>
+    mutate(
+      facet = paste(facet, "robot") |> stringr::str_to_sentence(),
+      tip = sprintf("<b>%s, %s</b><br>%.0f%% (95%% CI %.0f to %.0f%%)", group, x, 100 * predicted, 100 * conf.low, 100 * conf.high)
+    )
+  differences <- data |>
+    group_by(facet, x) |>
+    summarise(difference = 100 * (predicted[group == "single"] - predicted[group == "pair"]), top = max(conf.high), .groups = "drop") |>
+    mutate(label = sprintf("%s +%.0f points", if_else(difference > 0, "single", "pair"), abs(difference)))
+
+  p <- ggplot(data, aes(x, predicted, colour = group, group = group)) +
+    geom_line(position = dodge, linewidth = 0.8, alpha = 0.5) +
+    geom_linerange(aes(ymin = conf.low, ymax = conf.high), position = dodge, linewidth = 2.6, alpha = 0.3) +
+    geom_point_interactive(aes(tooltip = tip, data_id = paste(group, x, facet), fill = group),
+                           position = dodge, size = 5, shape = 21, colour = "white", stroke = 1.2) +
+    geom_text(data = differences, aes(x, top + 0.035, label = label), size = 4, fontface = "bold", colour = ink, family = plot_font, inherit.aes = FALSE) +
+    facet_wrap(~facet) +
+    scale_colour_manual(values = NL_colours, aesthetics = c("colour", "fill")) +
+    scale_y_continuous(breaks = seq(0, 1, 0.1), labels = scales::percent) +
+    coord_cartesian(ylim = c(min(data$conf.low) - 0.02, max(data$conf.high) + 0.05)) +
+    labs(x = NULL, y = "Chance of learning a word", colour = "Number of learners", fill = "Number of learners")
+  show_plot(p, height = 5)
+}
+
+# person: a random number for each participant, so that the plots do not contain their ID
+set.seed(2023)
+person <- setNames(sample(69), unique(participants$ID))
+
+# learned_plot: words learned by each participant (left), and the averages zoomed in (right)
+learned_plot <- function(which_test) {
+  views <- c("Every participant", "Averages, zoomed in")
+  view <- function(i) factor(views[i], levels = views)
+
+  data <- learned |>
+    filter(test == which_test) |>
+    mutate(
+      view = view(1),
+      place = as.numeric(phase) + if_else(NL == "single", -0.22, 0.22),
+      tip = sprintf("<b>%s, %s robot</b><br>%s: %d of 9 words", NL, RA, phase, as.integer(learned)),
+      person = person[ID]
+    )
+  averages <- data |>
+    mean_table(phase, NL, place) |>
+    mutate(
+      view = view(2),
+      half = qt(.975, tests - 1) * sd / sqrt(tests),  # half of the 95% confidence interval
+      tip = sprintf("<b>%s, %s</b><br>%.2f words (95%% CI %.2f to %.2f)", NL, phase, mean, mean - half, mean + half)
+    )
+  differences <- averages |>
+    group_by(view, phase) |>
+    summarise(difference = mean[NL == "single"] - mean[NL == "pair"], top = max(mean + half), .groups = "drop") |>
+    mutate(label = if_else(abs(difference) < 0.05, "no difference",
+                           sprintf("%s +%.2f words", if_else(difference > 0, "single", "pair"), abs(difference))))
+
+  p <- ggplot(data, aes(place, learned, fill = NL)) +
+    geom_boxplot(aes(group = place), show.legend = FALSE, width = 0.36, alpha = 0.16, colour = "#aab0c2", linewidth = 0.4, outlier.shape = NA) +
+    geom_point_interactive(aes(tooltip = tip, data_id = person), shape = 21, colour = "white", stroke = 0.6, size = 2.6, alpha = 0.75,
+                           position = position_jitter(width = 0.12, height = 0.12, seed = 1)) +
+    geom_segment(data = mutate(averages, view = view(1)), aes(x = place - 0.18, xend = place + 0.18, y = mean, yend = mean), colour = ink, linewidth = 1.1) +
+    geom_line(data = averages, aes(y = mean, colour = NL, group = NL), linewidth = 0.8, alpha = 0.5) +
+    geom_linerange(data = averages, aes(y = mean, ymin = mean - half, ymax = mean + half, colour = NL), linewidth = 2.6, alpha = 0.3) +
+    geom_point_interactive(data = averages, aes(y = mean, tooltip = tip, data_id = paste(NL, phase)), shape = 21, colour = "white", stroke = 1.2, size = 5) +
+    # the averages: to the left of the immediate test and to the right of the delayed test, away from the lines
+    geom_label(data = averages, aes(x = place + if_else(phase == "immediate", -0.07, 0.07), y = mean, label = sprintf("%.2f", mean), hjust = if_else(phase == "immediate", 1, 0)),
+               size = 3.8, colour = ink, fill = alpha("white", 0.85), border.colour = NA, label.padding = unit(0.1, "lines"), family = plot_font) +
+    geom_blank(data = tibble(view = view(1), place = 1, learned = c(0, 9)), aes(place, learned), inherit.aes = FALSE) +
+    geom_text(data = differences, aes(x = as.numeric(phase), y = top + 0.22, label = label), size = 4, fontface = "bold", colour = ink, family = plot_font, inherit.aes = FALSE) +
+    facet_wrap(~view, scales = "free_y") +
+    scale_colour_manual(values = NL_colours, guide = "none") +
+    scale_fill_manual(values = NL_colours) +
+    scale_x_continuous(breaks = 1:2, labels = c("immediate", "delayed"), limits = c(0.5, 2.55)) +
+    scale_y_continuous(breaks = \(limits) if (diff(limits) > 7) seq(0, 9, 3) else seq(0, 9, 0.5)) +
+    labs(x = NULL, y = "Words learned (of 9)", fill = "Number of learners") +
+    guides(fill = guide_legend(override.aes = list(size = 4, alpha = 1, linetype = 0)))
+  show_plot(p, height = 5)
+}
+```
+
+## At a glance
+
+```{r}
+overall <- mean_table(learned, test)
+tiles(
+  tile(n_distinct(participants$ID), " participants", "took part in the analysis",
+       sprintf("%d alone, %d in pairs", sum(participants$NL == "single"), sum(participants$NL == "pair"))),
+  tile(sprintf("%.1f", overall$mean[overall$test == "receptive"]), " of 9 words", "recognised", "New hard words, average in the receptive test"),
+  tile(sprintf("%.1f", overall$mean[overall$test == "productive"]), " of 9 words", "produced", "New hard words, average in the productive test"),
+  tile(sum(learned$phase == "delayed" & learned$test == "productive"), " of 69", "took the delayed productive test", "The others are NA, not 0")
+)
+```
+
+## Data
+
+There are four tables in the folder `public data`: `participants.csv`, `improvement.csv`, `word_list.csv` and `gap_mistakes.csv`. We join the first three, so there is one row for each participant, test, phase and word. `improvement` is 1 if the word was learned, 0 if not, and NA if we cannot know. These are the main columns:
+
+| Column | Values | Meaning |
+|---|---|---|
+| `NL` | `single`, `pair` | number of learners: individual, collaborative |
+| `RA` | `adult`, `child` | robot's age |
+| `test` | `receptive`, `productive` | choose the right picture, or type the missing word |
+| `phase` | `immediate`, `delayed` | right after the game, about a week later |
+| `type` | `target`, `distractor` | the word was in the game, or only in the tests |
+| `difficulty` | `hard`, `easy` | the paper uses only the hard words |
+
+::: {.panel-tabset}
+
+### Who took each test
+
+```{r}
+improvement |>
+  group_by(NL, test, phase, ID) |>
+  summarise(taken = any(!is.na(answer)), .groups = "drop_last") |>
+  summarise(participants = n(), took_the_test = sum(taken), did_not = sum(!taken), .groups = "drop") |>
+  gt(groupname_col = "NL") |>
+  cols_label(test = "Test", phase = "Phase", participants = "Participants", took_the_test = "Took the test", did_not = "Did not (NA)") |>
+  tab_style(cell_text(weight = "bold"), cells_body(did_not, did_not > 0)) |>
+  tab_header("Who took each test") |>
+  card()
+```
+
+### Participants in each condition
+
+```{r}
+participants |>
+  count(NL, RA) |>
+  pivot_wider(names_from = RA, values_from = n) |>
+  gt() |>
+  cols_label(NL = "Number of learners", adult = "Adult robot", child = "Child robot") |>
+  tab_header("Participants in each condition") |>
+  card()
+```
+
+:::
+
+## General learning
+
+Did the participants learn the hard words from the game better than the hard words that were only in the tests?
+
+```{r}
+general <- improvement |> filter(difficulty == "hard")
+
+model_general <- glmer(improvement ~ type * test + (1 | word) + (1 | ID), data = general, family = binomial)
+```
+
+::: {.panel-tabset}
+
+### Test of each effect
+
+```{r}
+anova_table(
+  model_general,
+  paper_chisq = c(type = 35.1388, test = 294.8132),
+  paper_p = c(type = "<.001", test = "<.001")
+)
+```
+
+### Averages
+
+Average number of target words learned, out of 9. In the paper, the averages are 5.08 (receptive) and 2.75 (productive), because tests that were not taken counted as 0.
+
+```{r}
+mean_table(learned, test) |> mean_card("Target words learned, out of 9") |> card()
+```
+
+### Figure
+
+```{r}
+#| label: fig-general
+#| fig-cap: "The chance of learning a hard word, according to the model, with 95% confidence intervals. The grey numbers are the difference in percentage points."
+#| message: false
+p <- as.data.frame(predict_response(model_general, terms = c("test", "type"))) |>
+  mutate(
+    x = factor(x, levels = c("productive", "receptive"), labels = c("Productive", "Receptive")),
+    tip = sprintf("<b>%s words</b><br>%.1f%% (95%% CI %.1f to %.1f%%)", group, 100 * predicted, 100 * conf.low, 100 * conf.high)
+  ) |>
+  group_by(x) |>
+  mutate(difference = sprintf("+%.1f points", 100 * (max(predicted) - min(predicted))), middle = mean(range(predicted))) |>
+  ungroup() |>
+  ggplot(aes(predicted, x, colour = group)) +
+  geom_line(aes(group = x), colour = hairline, linewidth = 2.5) +
+  geom_linerange(aes(xmin = conf.low, xmax = conf.high), linewidth = 3, alpha = 0.3) +
+  geom_point_interactive(aes(tooltip = tip, data_id = paste(x, group), fill = group), size = 6, shape = 21, colour = "white", stroke = 1.4) +
+  geom_text(aes(label = scales::percent(predicted, accuracy = 0.1)), vjust = -1.5, size = 4.2, fontface = "bold", colour = ink, family = plot_font) +
+  geom_text(aes(x = middle, y = x, label = difference), data = \(d) distinct(d, x, middle, difference), vjust = 2, size = 3.9, colour = quiet, family = plot_font, inherit.aes = FALSE) +
+  scale_colour_manual(values = type_colours, aesthetics = c("colour", "fill")) +
+  scale_x_continuous(limits = c(-0.02, 1), labels = scales::percent) +
+  labs(x = "Chance of learning a word", y = NULL, colour = "Word type", fill = "Word type") +
+  theme(panel.grid.major.y = element_blank(), panel.grid.major.x = element_line(colour = hairline, linewidth = 0.4),
+        axis.text.y = element_text(size = 13, colour = ink))
+show_plot(p, height = 3.2)
+```
+
+### Full output of the model
+
+```{r}
+#| code-fold: false
+summary(model_general)
+```
+
+:::
+
+## Receptive test
+
+Do the number of learners and the robot's age change how many words the participants recognise? In this test they chose the right picture for each word. @fig-receptive-model shows the result of the model, and @fig-receptive shows the participants.
+
+```{r}
+receptive <- improvement |> filter(test == "receptive", type == "target", difficulty == "hard")
+
+model_receptive <- glmer(improvement ~ NL * RA * phase + (1 | word) + (1 | ID), data = receptive, family = binomial)
+```
+
+::: {.panel-tabset}
+
+### Test of each effect
+
+```{r}
+anova_table(
+  model_receptive,
+  paper_chisq = c(NL = 0.3678, RA = 1.0345, `NL:RA` = 1.2134),
+  paper_p = c(NL = ".544", RA = ".309", `NL:RA` = ".271")
+)
+```
+
+### Averages
+
+```{r}
+learned |> filter(test == "receptive") |> mean_table(phase, NL) |> mean_card("Words learned in the receptive test, out of 9") |> card()
+```
+
+### Figure: model
+
+```{r}
+#| label: fig-receptive-model
+#| message: false
+#| fig-cap: "The chance of learning a word in the receptive test, according to the model, with 95% confidence intervals. The axis is zoomed in and does not start at 0. The bold numbers are the difference between single and pair, in percentage points."
+model_plot(model_receptive)
+```
+
+### Figure: participants
+
+```{r}
+#| label: fig-receptive
+#| fig-cap: "Words learned in the receptive test. Left: each point is one participant, the box shows the middle half of them, the thin line is the median and the black line is the mean. Point at a participant to find them in the other phase. Right: the averages with 95% confidence intervals, zoomed in."
+learned_plot("receptive")
+```
+
+### Full output of the model
+
+```{r}
+#| code-fold: false
+summary(model_receptive)
+```
+
+:::
+
+## Productive test
+
+Do the number of learners and the robot's age change how many words the participants can produce themselves? In this test they typed the missing word. @fig-productive-model shows the result of the model, and @fig-productive shows the participants.
+
+```{r}
+productive <- improvement |> filter(test == "productive", type == "target", difficulty == "hard")
+
+model_productive <- glmer(improvement ~ NL * RA * phase + (1 | word) + (1 | ID), data = productive, family = binomial)
+```
+
+::: {.panel-tabset}
+
+### Test of each effect
+
+```{r}
+anova_table(
+  model_productive,
+  paper_chisq = c(NL = 7.5063, RA = 1.7703, `NL:RA` = 0.3188),
+  paper_p = c(NL = ".006", RA = ".183", `NL:RA` = ".572")
+)
+```
+
+### Averages
+
+```{r}
+learned |>
+  filter(test == "productive") |>
+  mean_table(phase, NL) |>
+  mutate(paper_mean = c(3.60, 2.55, 3.48, 2.05), paper_sd = c(1.83, 1.91, 2.31, 2.52)) |>
+  mean_card("Words learned in the productive test, out of 9", "In the paper, a delayed test that was not taken counted as 0") |>
+  tab_spanner("This analysis", c(tests, mean, sd)) |>
+  tab_spanner("In the paper", c(paper_mean, paper_sd)) |>
+  tab_style(cell_text(color = quiet), cells_body(c(paper_mean, paper_sd))) |>
+  card()
+```
+
+### Figure: model
+
+```{r}
+#| label: fig-productive-model
+#| message: false
+#| fig-cap: "The chance of learning a word in the productive test, according to the model, with 95% confidence intervals. The axis is zoomed in and does not start at 0. The bold numbers are the difference between single and pair, in percentage points."
+model_plot(model_productive)
+```
+
+### Figure: participants
+
+```{r}
+#| label: fig-productive
+#| fig-cap: "Words learned in the productive test, as in Figure 2 of the paper. Left: each point is one participant, the box shows the middle half of them, the thin line is the median and the black line is the mean. Point at a participant to find them in the other phase. Right: the averages with 95% confidence intervals, zoomed in."
+learned_plot("productive")
+```
+
+### Full output of the model
+
+```{r}
+#| code-fold: false
+summary(model_productive)
+```
+
+:::
+
+## Speech and learning
+
+Do participants who speak more learn more words? As in the paper, we look at the two conditions separately:
+
+- **single:** how long the participant spoke during the game
+- **pair:** the participant's share of the speech in the pair, in percent
+
+The paper says that no correlation was significant, but gives no numbers and does not name the kind of correlation. We use Pearson correlations. The p-values are not corrected for the number of tests.
+
+::: {.panel-tabset}
+
+### Correlations
+
+```{r}
+speech_and_learning <- learned |>
+  left_join(select(participants, ID, speech_seconds, speech_share), by = "ID", relationship = "many-to-one") |>
+  mutate(speech = if_else(NL == "single", speech_seconds, speech_share)) |>
+  filter(!is.na(speech))
+
+correlations <- speech_and_learning |>
+  group_by(NL, test, phase) |>
+  summarise(
+    n = n(),
+    r = cor.test(speech, learned)$estimate,
+    ci_low = cor.test(speech, learned)$conf.int[1],
+    ci_high = cor.test(speech, learned)$conf.int[2],
+    p = cor.test(speech, learned)$p.value,
+    .groups = "drop"
+  )
+
+stopifnot(all(correlations$p > .05))  # the table says that none is significant
+
+correlations |>
+  mutate(NL = dot_label(NL, NL_colours), ci = sprintf("%.2f to %.2f", ci_low, ci_high), p = p_text(p)) |>
+  select(NL, test, phase, n, r, ci, p) |>
+  gt() |>
+  fmt_markdown(NL) |>
+  fmt_number(r, decimals = 2) |>
+  cols_align("right", c(ci, p)) |>
+  cols_label(NL = "Number of learners", test = "Test", phase = "Phase", ci = "95% CI") |>
+  tab_style(cell_text(weight = "bold"), cells_body(r)) |>
+  text_transform(p_mark, cells_body(p)) |>
+  tab_header("Correlation between speech and words learned", "None is significant") |>
+  card()
+```
+
+### Figure
+
+```{r}
+#| label: fig-speech-learning
+#| fig-cap: "Speech and words learned. Each point is one participant, and the band is the 95% confidence interval of the line."
+panel <- function(test, phase) {
+  factor(paste0(stringr::str_to_sentence(test), ", ", phase),
+         levels = c("Receptive, immediate", "Receptive, delayed", "Productive, immediate", "Productive, delayed"))
+}
+
+speech_plot <- function(who, x_title) {
+  data <- speech_and_learning |>
+    filter(NL == who) |>
+    mutate(panel = panel(test, phase), person = person[ID],
+           tip = sprintf("<b>%s</b><br>%.0f %s<br>%d of 9 words", panel, speech, if (who == "single") "seconds of speech" else "% of the speech", as.integer(learned)))
+  r_labels <- correlations |> filter(NL == who) |> mutate(panel = panel(test, phase), label = sprintf("r = %.2f, p = %s", r, p_text(p)))
+
+  p <- ggplot(data, aes(speech, learned)) +
+    geom_smooth(method = "lm", formula = y ~ x, colour = NL_colours[[who]], fill = NL_colours[[who]], alpha = 0.14, linewidth = 1) +
+    geom_point_interactive(aes(tooltip = tip, data_id = person), shape = 21, size = 2.8, colour = "white", stroke = 0.6, fill = NL_colours[[who]], alpha = 0.8) +
+    geom_text(data = r_labels, aes(x = -Inf, y = 9.9, label = label), hjust = -0.1, size = 3.8, fontface = "bold", colour = ink, family = plot_font) +
+    facet_wrap(~panel, nrow = 1) +
+    coord_cartesian(ylim = c(0, 10)) +
+    scale_y_continuous(breaks = seq(0, 9, 3)) +
+    scale_x_continuous(n.breaks = 4) +
+    labs(x = x_title, y = "Words learned (of 9)", title = if (who == "single") "Alone" else "In pairs") +
+    theme(plot.title = element_text(face = "bold", size = 13, colour = ink), strip.text = element_text(size = 10.5))
+  show_plot(p, height = 3.3)
+}
+htmltools::tagList(
+  speech_plot("single", "Speech during the game (seconds)"),
+  speech_plot("pair", "Share of the speech in the pair (%)")
+)
+```
+
+:::
+
+## Speech time
+
+How long the participants spoke during the game, in seconds. In a pair, the `dominant` participant spoke more.
+
+```{r}
+speech <- participants |> filter(!is.na(speech_seconds))
+
+bind_rows(
+  speech |> mutate(who = "everyone"),
+  speech |> mutate(who = if_else(NL == "single", "single", paste("pair,", dominance_rounds)))
+) |>
+  group_by(who) |>
+  summarise(n = n(), mean = mean(speech_seconds), sd = sd(speech_seconds)) |>
+  mutate(paper = c(everyone = 265.5, single = 349.1, `pair, dominant` = 292.5, `pair, non-dominant` = 143.1)[who]) |>
+  arrange(match(who, c("everyone", "single", "pair, dominant", "pair, non-dominant"))) |>
+  gt() |>
+  fmt_number(c(mean, sd, paper), decimals = 1) |>
+  cols_label(who = "Who", n = "Participants", mean = "Mean", sd = "SD", paper = "Mean in the paper") |>
+  tab_style(cell_text(weight = "bold"), cells_body(mean)) |>
+  text_transform(\(x) bar_mark(x, most = max(as.numeric(x))), cells_body(mean)) |>
+  tab_style(cell_text(color = quiet), cells_body(paper)) |>
+  tab_header("Speech during the game, in seconds") |>
+  card()
+```
+
+### Speech and the robot's age
+
+Do participants speak more with one of the robots? We compare the participants who played alone, and then the pairs, with the speech of both participants added together (@fig-speech-robot).
+
+The paper's p-values, .38 and .10, are one-sided. Here they are two-sided, because the two differences go in opposite directions.
+
+::: {.panel-tabset}
+
+#### t-tests
+
+```{r}
+# speech_t_test: child robot compared with adult robot, equal variances as in the paper
+speech_t_test <- function(data, name) {
+  child <- data$speech_seconds[data$RA == "child"]
+  adult <- data$speech_seconds[data$RA == "adult"]
+  t <- t.test(child, adult, var.equal = TRUE)
+  data.frame(
+    who = name,
+    n_child = length(child), mean_child = mean(child), sd_child = sd(child),
+    n_adult = length(adult), mean_adult = mean(adult), sd_adult = sd(adult),
+    t = t$statistic, df = t$parameter, p = t$p.value
+  )
+}
+
+bind_rows(
+  speech |> filter(NL == "single") |> speech_t_test("single"),
+  speech_per_pair |> speech_t_test("pairs")
+) |>
+  mutate(paper_t = c(0.31, -1.326), paper_p_one_sided = c(.38, .1)) |>
+  mutate(p = p_text(p), paper_p_one_sided = sub("^0", "", sprintf("%.2f", paper_p_one_sided))) |>
+  gt() |>
+  fmt_number(c(mean_child, sd_child, mean_adult, sd_adult), decimals = 1) |>
+  fmt_number(c(t, paper_t), decimals = 2) |>
+  tab_spanner("Child robot", c(n_child, mean_child, sd_child)) |>
+  tab_spanner("Adult robot", c(n_adult, mean_adult, sd_adult)) |>
+  tab_spanner("t-test", c(t, df, p)) |>
+  tab_spanner("In the paper", c(paper_t, paper_p_one_sided)) |>
+  cols_label(who = "", n_child = "n", mean_child = "Mean", sd_child = "SD", n_adult = "n", mean_adult = "Mean", sd_adult = "SD",
+             paper_t = "t", paper_p_one_sided = "p (one-sided)") |>
+  cols_align("right", c(p, paper_p_one_sided)) |>
+  tab_style(cell_text(weight = "bold"), cells_body(c(mean_child, mean_adult))) |>
+  text_transform(p_mark, cells_body(p)) |>
+  tab_style(cell_text(color = quiet), cells_body(c(paper_t, paper_p_one_sided))) |>
+  tab_header("Speech in seconds, with each robot", "p is two-sided") |>
+  card()
+```
+
+#### Figure
+
+```{r}
+#| label: fig-speech-robot
+#| fig-cap: "Speech time during the game with each robot. Each point is one participant (alone) or one pair. The black lines are the means, and the bold text is the difference between them. The axis starts at 100 seconds."
+speech_by_robot <- bind_rows(
+  speech |> filter(NL == "single") |> transmute(NL = "single", RA = as.character(RA), speech_seconds),
+  speech_per_pair |> transmute(NL = "pair", RA = as.character(RA), speech_seconds)
+) |>
+  mutate(who = factor(NL, levels = c("single", "pair"), labels = c("Alone", "Pairs, both together")),
+         robot = if_else(RA == "adult", "Adult robot", "Child robot"),
+         tip = sprintf("<b>%s</b><br>%.0f seconds", robot, speech_seconds))
+averages <- speech_by_robot |> group_by(who, NL, robot) |> summarise(speech_seconds = mean(speech_seconds), .groups = "drop")
+differences <- averages |>
+  group_by(who, NL) |>
+  summarise(child = speech_seconds[robot == "Child robot"], adult = speech_seconds[robot == "Adult robot"], .groups = "drop") |>
+  mutate(label = sprintf("%s robot +%.0f s", if_else(child > adult, "child", "adult"), abs(child - adult)))
+
+p <- ggplot(speech_by_robot, aes(speech_seconds, robot, fill = NL)) +
+  geom_boxplot(aes(group = robot), width = 0.5, alpha = 0.16, colour = "#aab0c2", linewidth = 0.4, outlier.shape = NA) +
+  geom_point_interactive(aes(tooltip = tip, data_id = row_number(tip)), shape = 21, colour = "white", stroke = 0.6, size = 3.2, alpha = 0.8,
+                         position = position_jitter(width = 0, height = 0.13, seed = 1)) +
+  geom_tile(data = averages, width = 4, height = 0.5, fill = ink) +
+  geom_segment(data = differences, aes(x = adult, xend = child, y = 1.27, yend = 1.73), colour = ink, linewidth = 0.5, linetype = "22", inherit.aes = FALSE) +
+  geom_text(data = differences, aes(x = pmin(adult, child) - 12, y = 1.5, label = label), hjust = 1, size = 4, fontface = "bold", colour = ink, family = plot_font, inherit.aes = FALSE) +
+  geom_text(data = averages, aes(label = sprintf("%.0f s", speech_seconds)), nudge_y = c(-0.36, 0.36)[1 + (averages$robot == "Child robot")], size = 3.9, colour = ink, family = plot_font) +
+  facet_wrap(~who) +
+  scale_fill_manual(values = NL_colours, guide = "none") +
+  scale_x_continuous(limits = c(100, 700), breaks = seq(100, 700, 100)) +
+  labs(x = "Speech (seconds)", y = NULL) +
+  theme(panel.grid.major.y = element_blank(), panel.grid.major.x = element_line(colour = hairline, linewidth = 0.4),
+        axis.text.y = element_text(size = 12, colour = ink))
+show_plot(p, height = 4.2)
+```
+
+:::
+
+## How they saw the robot
+
+### Guessed age
+
+```{r}
+participants |>
+  filter(!is.na(guessed_robot_age)) |>
+  group_by(RA) |>
+  summarise(n = n(), mean = mean(guessed_robot_age), sd = sd(guessed_robot_age)) |>
+  mutate(paper_mean = c(28.91, 13.76), paper_sd = c(8.6, 3.58)) |>  # adult, child
+  gt() |>
+  fmt_number(c(mean, sd, paper_mean, paper_sd), decimals = 2) |>
+  tab_spanner("This analysis", c(n, mean, sd)) |>
+  tab_spanner("In the paper", c(paper_mean, paper_sd)) |>
+  cols_label(RA = "Robot's age", n = "Answers", mean = "Mean", sd = "SD", paper_mean = "Mean", paper_sd = "SD") |>
+  tab_style(cell_text(weight = "bold"), cells_body(mean)) |>
+  tab_style(cell_text(color = quiet), cells_body(c(paper_mean, paper_sd))) |>
+  tab_header("How old the participants thought the robot was, in years") |>
+  card()
+```
+
+### Social role
+
+What the robot was like to them. There is no test here, as in the paper.
+
+::: {.panel-tabset}
+
+#### Table
+
+```{r}
+roles <- participants |>
+  filter(!is.na(robot_social_role_perception)) |>
+  mutate(
+    NL = factor(NL, levels = c("pair", "single")),
+    role = recode(robot_social_role_perception,
+      "Like my teacher" = "My teacher", "Like my parents" = "My parents",
+      "Like my mobile phone" = "My mobile phone", "Like my other classmate" = "My classmate",
+      "Like a new person" = "A new person"
+    ) |> factor(levels = c("My teacher", "My parents", "My mobile phone", "My classmate", "A new person"))
+  ) |>
+  count(NL, RA, role)
+stopifnot(!anyNA(roles$role), sum(roles$n) == 57)
+
+roles |>
+  unite(condition, NL, RA, sep = ", ") |>
+  pivot_wider(names_from = condition, values_from = n, values_fill = 0) |>
+  arrange(role) |>
+  mutate(role = dot_label(role, role_colours)) |>
+  gt() |>
+  fmt_markdown(role) |>
+  tab_spanner("In pairs", starts_with("pair")) |>
+  tab_spanner("Alone", starts_with("single")) |>
+  cols_label(role = "The robot was like", ends_with("adult") ~ "Adult robot", ends_with("child") ~ "Child robot") |>
+  tab_header("Social role of the robot", "Number of participants") |>
+  card()
+```
+
+#### Figure
+
+```{r}
+#| label: fig-role
+#| fig-cap: "The robot's social role, as in Figure 3 of the paper. The numbers are participants."
+p <- roles |>
+  group_by(NL, RA) |>
+  mutate(share = n / sum(n)) |>
+  ungroup() |>
+  mutate(
+    who = factor(NL, levels = c("single", "pair"), labels = c("Alone", "In pairs")),
+    robot = if_else(RA == "adult", "Adult robot", "Child robot"),
+    tip = sprintf("<b>%s</b><br>%s, %s<br>%d participants (%.0f%%)", role, tolower(who), tolower(robot), n, 100 * share)
+  ) |>
+  ggplot(aes(share, robot, fill = role)) +
+  geom_col_interactive(aes(tooltip = tip, data_id = role, group = role), position = position_stack(reverse = TRUE), width = 0.62, colour = "white", linewidth = 1.1) +
+  geom_text(aes(label = n, colour = role == "My teacher", group = role), position = position_stack(vjust = 0.5, reverse = TRUE),
+            size = 4.2, fontface = "bold", family = plot_font, show.legend = FALSE) +
+  facet_wrap(~who, ncol = 1) +
+  scale_fill_manual(values = role_colours) +
+  scale_colour_manual(values = c(`TRUE` = "white", `FALSE` = ink)) +
+  scale_x_continuous(labels = scales::percent, expand = c(0, 0.01)) +
+  labs(x = "Participants", y = NULL, fill = NULL) +
+  theme(panel.grid.major.y = element_blank(), axis.text.y = element_text(size = 12, colour = ink))
+show_plot(p, height = 4.6)
+```
+
+:::
+
+## Words and mistakes
+
+::: {.panel-tabset}
+
+### Words
+
+```{r}
+words |>
+  gt() |>
+  sub_missing(missing_text = "–") |>
+  cols_label(word = "Word", type = "Type", difficulty = "Difficulty", tests = "Tests", deck = "Kind of word") |>
+  tab_style(cell_text(weight = "bold"), cells_body(word)) |>
+  opt_interactive(use_search = TRUE, use_highlight = TRUE, page_size_default = 10) |>
+  card_interactive()
+```
+
+### Mistakes in the productive test
+
+`Correct?` is 1 if that kind of answer counts as correct. `Answers` is how often it happened.
+
+```{r}
+read_table("gap_mistakes.csv") |>
+  gt() |>
+  cols_label(error = "Kind of answer", type = "Group", criteria = "Correct?", answers = "Answers") |>
+  tab_style(cell_text(weight = "bold"), cells_body(answers)) |>
+  opt_interactive(use_search = TRUE, use_highlight = TRUE, page_size_default = 10) |>
+  card_interactive()
+```
+
+:::
+

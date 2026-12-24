@@ -1,0 +1,26 @@
+error,type,criteria,answers
+correct,Correct,1,1253
+wrong,Lexical,0,159
+co-hyponym,Semantical,0,146
+synonym,Semantical,0,100
+wrong game target word,Other experiment words,0,98
+hypernym,Semantical,0,95
+misspelling,Lexical,1,80
+transposition,Lexical,1,54
+semantically related,Semantical,0,52
+omission,Lexical,1,39
+definition,Semantical,0,38
+not a word,Lexical,0,33
+heavy misspelling,Lexical,0,29
+wrong game other word,Other experiment words,0,22
+no answer,No answer,0,20
+slight alternation in complex word,Semantical,1,18
+insertion,Lexical,1,18
+word omission in complex word,Lexical,0,18
+heavy alternation in complex word,Semantical,0,10
+redundancy,Lexical,1,10
+only first letter,Lexical,0,8
+metathesis,Lexical,1,6
+de-compounding,Lexical,1,5
+hyponym,Semantical,0,2
+translation,Semantical,1,1
