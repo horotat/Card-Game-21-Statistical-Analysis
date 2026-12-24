@@ -164,6 +164,14 @@ code:not(.sourceCode) { color: #3b4469; background: #e8ebf5; border-radius: 5px;
 .look-tinted .sig { color: #1757ac; }
 .look-tinted .sig::before { content: "●"; font-size: 9px; vertical-align: 2px; margin-right: 6px; color: #257de0; }
 
+/* finding: a short interpretation of a result */
+.finding { border-left: 4px solid #2447c5; background: #e9edfb; border-radius: 0 14px 14px 0; padding: 1rem 1.3rem; margin: 1.2rem 0 1.8rem; }
+.finding p { margin: 0; }
+.finding p + p { margin-top: .7rem; }
+.callout.callout-note { border: 0 !important; border-radius: 12px; background: #e8ebf5; margin: .2rem 0 1.4rem; }
+.callout.callout-note .callout-header { background: transparent !important; color: #454a5c; font-size: .92rem; padding: .55rem 1rem; }
+.callout.callout-note .callout-body-container { background: #fff; padding: .6rem 1rem; border-radius: 0 0 12px 12px; }
+
 /* tabs: a table and its figure in the same place */
 .panel-tabset { margin: 1.2rem 0 2rem; }
 #quarto-document-content .panel-tabset > .nav-tabs { width: fit-content; max-width: 100%; border-bottom: 0; gap: 4px; background: #e8ebf5; border-radius: 12px; padding: 4px; display: inline-flex; flex-wrap: wrap; margin-bottom: .4rem; }
@@ -193,6 +201,8 @@ code:not(.sourceCode) { color: #3b4469; background: #e8ebf5; border-radius: 5px;
   body { background: #fff !important; font-size: 10.5pt; }
   .screen-only, .no-print, #quarto-sidebar-toc-left, #TOC, #quarto-margin-sidebar, .code-tools-button, .quarto-code-tools, .code-copy-button, details.code-fold, .ggiraph-toolbar, #quarto-document-content .panel-tabset > .nav-tabs { display: none !important; }
   .print-only { display: block; }
+  .callout-note { display: none !important; }  /* the full model output is on the web page */
+  .finding { break-inside: avoid; }
   .brand-in { max-width: none; padding: 0; }
   .brand-footer { margin-top: 1rem; padding: .8rem 0 0; font-size: .85rem; break-inside: avoid; }
   #quarto-content, .page-columns, main.content { display: block !important; max-width: none !important; width: auto !important; padding: 0 !important; margin: 0 !important; }

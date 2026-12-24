@@ -361,10 +361,6 @@ general <- improvement |> filter(difficulty == "hard")
 model_general <- glmer(improvement ~ type * test + (1 | word) + (1 | ID), data = general, family = binomial)
 ```
 
-::: {.panel-tabset}
-
-### Test of each effect
-
 ```{r}
 anova_table(
   model_general,
@@ -373,15 +369,18 @@ anova_table(
 )
 ```
 
-### Averages
-
-Average number of target words learned, out of 9. In the paper, the averages are 5.08 (receptive) and 2.75 (productive), because tests that were not taken counted as 0.
+::: {.callout-note collapse="true" icon="false"}
+## Full output of the model
 
 ```{r}
-mean_table(learned, test) |> mean_card("Target words learned, out of 9") |> card()
+#| code-fold: false
+summary(model_general)
 ```
+:::
 
-### Figure
+::: {.finding}
+**Yes, clearly.** According to the model, the chance of learning a word from the game was 67% in the receptive test and 35% in the productive test. For words that were only in the tests, it was about 1% or less. This suggests that the words were learned in the game, and not just by taking the tests.
+:::
 
 ```{r}
 #| label: fig-general
@@ -409,13 +408,14 @@ p <- as.data.frame(predict_response(model_general, terms = c("test", "type"))) |
 show_plot(p, height = 3.2)
 ```
 
-### Full output of the model
+Average number of target words learned, out of 9. In the paper, the averages are 5.08 (receptive) and 2.75 (productive), because tests that were not taken counted as 0.
 
 ```{r}
-#| code-fold: false
-summary(model_general)
+mean_table(learned, test) |> mean_card("Target words learned, out of 9") |> card()
 ```
 
+::: {.finding}
+**Recognising a word was easier than producing it.** On average, the participants recognised about 6 of the 9 new words, but could type only about 3.
 :::
 
 ## Receptive test
@@ -428,10 +428,6 @@ receptive <- improvement |> filter(test == "receptive", type == "target", diffic
 model_receptive <- glmer(improvement ~ NL * RA * phase + (1 | word) + (1 | ID), data = receptive, family = binomial)
 ```
 
-::: {.panel-tabset}
-
-### Test of each effect
-
 ```{r}
 anova_table(
   model_receptive,
@@ -440,13 +436,18 @@ anova_table(
 )
 ```
 
-### Averages
+::: {.callout-note collapse="true" icon="false"}
+## Full output of the model
 
 ```{r}
-learned |> filter(test == "receptive") |> mean_table(phase, NL) |> mean_card("Words learned in the receptive test, out of 9") |> card()
+#| code-fold: false
+summary(model_receptive)
 ```
+:::
 
-### Figure: model
+::: {.finding}
+**No clear difference.** None of the effects is significant. In @fig-receptive-model, pairs do somewhat better with the adult robot, but the confidence intervals overlap a lot. This does not prove that the groups are equal, only that we found no difference.
+:::
 
 ```{r}
 #| label: fig-receptive-model
@@ -455,22 +456,15 @@ learned |> filter(test == "receptive") |> mean_table(phase, NL) |> mean_card("Wo
 model_plot(model_receptive)
 ```
 
-### Figure: participants
+```{r}
+learned |> filter(test == "receptive") |> mean_table(phase, NL) |> mean_card("Words learned in the receptive test, out of 9") |> card()
+```
 
 ```{r}
 #| label: fig-receptive
 #| fig-cap: "Words learned in the receptive test. Left: each point is one participant, the box shows the middle half of them, the thin line is the median and the black line is the mean. Point at a participant to find them in the other phase. Right: the averages with 95% confidence intervals, zoomed in."
 learned_plot("receptive")
 ```
-
-### Full output of the model
-
-```{r}
-#| code-fold: false
-summary(model_receptive)
-```
-
-:::
 
 ## Productive test
 
@@ -482,10 +476,6 @@ productive <- improvement |> filter(test == "productive", type == "target", diff
 model_productive <- glmer(improvement ~ NL * RA * phase + (1 | word) + (1 | ID), data = productive, family = binomial)
 ```
 
-::: {.panel-tabset}
-
-### Test of each effect
-
 ```{r}
 anova_table(
   model_productive,
@@ -494,7 +484,25 @@ anova_table(
 )
 ```
 
-### Averages
+::: {.callout-note collapse="true" icon="false"}
+## Full output of the model
+
+```{r}
+#| code-fold: false
+summary(model_productive)
+```
+:::
+
+::: {.finding}
+**Participants who played alone learned more words** (p = .036). The robot's age made no significant difference.
+:::
+
+```{r}
+#| label: fig-productive-model
+#| message: false
+#| fig-cap: "The chance of learning a word in the productive test, according to the model, with 95% confidence intervals. The axis is zoomed in and does not start at 0. The bold numbers are the difference between single and pair, in percentage points."
+model_plot(model_productive)
+```
 
 ```{r}
 learned |>
@@ -508,30 +516,16 @@ learned |>
   card()
 ```
 
-### Figure: model
-
-```{r}
-#| label: fig-productive-model
-#| message: false
-#| fig-cap: "The chance of learning a word in the productive test, according to the model, with 95% confidence intervals. The axis is zoomed in and does not start at 0. The bold numbers are the difference between single and pair, in percentage points."
-model_plot(model_productive)
-```
-
-### Figure: participants
-
 ```{r}
 #| label: fig-productive
 #| fig-cap: "Words learned in the productive test, as in Figure 2 of the paper. Left: each point is one participant, the box shows the middle half of them, the thin line is the median and the black line is the mean. Point at a participant to find them in the other phase. Right: the averages with 95% confidence intervals, zoomed in."
 learned_plot("productive")
 ```
 
-### Full output of the model
+::: {.finding}
+**The difference is largest right after the game:** about 1 word, and 0.4 words a week later. We cannot say that the advantage disappears, because the change between the two tests is not significant (learners × phase, p = .538).
 
-```{r}
-#| code-fold: false
-summary(model_productive)
-```
-
+**The scores are higher in the delayed test** (p = .007). Be careful with this result: only 45 of the 69 participants took that test, and they may differ from those who did not.
 :::
 
 ## Speech and learning
@@ -542,10 +536,6 @@ Do participants who speak more learn more words? As in the paper, we look at the
 - **pair:** the participant's share of the speech in the pair, in percent
 
 The paper says that no correlation was significant, but gives no numbers and does not name the kind of correlation. We use Pearson correlations. The p-values are not corrected for the number of tests.
-
-::: {.panel-tabset}
-
-### Correlations
 
 ```{r}
 speech_and_learning <- learned |>
@@ -580,7 +570,9 @@ correlations |>
   card()
 ```
 
-### Figure
+::: {.finding}
+**We found no link between speaking more and learning more.** All correlations are weak, between −0.19 and 0.22. The groups are small and the confidence intervals are wide, so a weak link is still possible.
+:::
 
 ```{r}
 #| label: fig-speech-learning
@@ -615,8 +607,6 @@ htmltools::tagList(
 )
 ```
 
-:::
-
 ## Speech time
 
 How long the participants spoke during the game, in seconds. In a pair, the `dominant` participant spoke more.
@@ -642,15 +632,15 @@ bind_rows(
   card()
 ```
 
+::: {.finding}
+**Those who played alone spoke the most.** In pairs, the dominant participant spoke about twice as long as the other one.
+:::
+
 ### Speech and the robot's age
 
 Do participants speak more with one of the robots? We compare the participants who played alone, and then the pairs, with the speech of both participants added together (@fig-speech-robot).
 
 The paper's p-values, .38 and .10, are one-sided. Here they are two-sided, because the two differences go in opposite directions.
-
-::: {.panel-tabset}
-
-#### t-tests
 
 ```{r}
 # speech_t_test: child robot compared with adult robot, equal variances as in the paper
@@ -689,8 +679,6 @@ bind_rows(
   card()
 ```
 
-#### Figure
-
 ```{r}
 #| label: fig-speech-robot
 #| fig-cap: "Speech time during the game with each robot. Each point is one participant (alone) or one pair. The black lines are the means, and the bold text is the difference between them. The axis starts at 100 seconds."
@@ -724,6 +712,8 @@ p <- ggplot(speech_by_robot, aes(speech_seconds, robot, fill = NL)) +
 show_plot(p, height = 4.2)
 ```
 
+::: {.finding}
+**No significant difference.** Participants who played alone spoke a little more with the child robot, and pairs spoke more with the adult robot. The participants vary much more than the two robots differ.
 :::
 
 ## How they saw the robot
@@ -747,13 +737,13 @@ participants |>
   card()
 ```
 
+::: {.finding}
+**The design worked.** The participants thought that the adult robot was about 29 years old and the child robot about 14. The robots were designed as a 30-year-old and a 12-year-old.
+:::
+
 ### Social role
 
 What the robot was like to them. There is no test here, as in the paper.
-
-::: {.panel-tabset}
-
-#### Table
 
 ```{r}
 roles <- participants |>
@@ -783,8 +773,6 @@ roles |>
   card()
 ```
 
-#### Figure
-
 ```{r}
 #| label: fig-role
 #| fig-cap: "The robot's social role, as in Figure 3 of the paper. The numbers are participants."
@@ -810,6 +798,8 @@ p <- roles |>
 show_plot(p, height = 4.6)
 ```
 
+::: {.finding}
+**The two robots were seen differently.** Only the adult robot was described as a teacher (9 participants). The child robot was described as a classmate more often than the adult robot (11 against 2). Only participants in pairs said that the robot was like their mobile phone (10).
 :::
 
 ## Words and mistakes
